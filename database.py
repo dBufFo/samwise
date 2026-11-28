@@ -194,6 +194,59 @@ def record_transaction(member_code: str, tx_type: str, amount: float,
     
     return get_member_balance(real_code)
 
+def get_recharges_data() -> Dict[str, Any]:
+    conn = get_connection()
+    cursor = conn.cursor()
+    
+    # 1. Total Recargas Histórico
+    cursor.execute("""
+    SELECT 
+        COALESCE(SUM(amount), 0) as total_monto,
+        COUNT(id) as total_count
+    FROM transactions 
+    WHERE tx_type = 'RECARGA'
+    """)
+    totals = cursor.fetchone()
+    
+    # 2. Desglose por Método de Pago
+    cursor.execute("""
+    SELECT 
+        payment_method, 
+        COUNT(id) as count, 
+        COALESCE(SUM(amount), 0) as total
+    FROM transactions 
+    WHERE tx_type = 'RECARGA'
+    GROUP BY payment_method
+    """)
+    by_method = [dict(r) for r in cursor.fetchall()]
+    
+    # 3. Historial de Recargas
+    cursor.execute("""
+    SELECT 
+        t.id, t.member_code, m.name as member_name, 
+        t.amount, t.payment_method, t.receipt_id, 
+        t.description, t.created_at
+    FROM transactions t
+    LEFT JOIN members m ON t.member_code = m.code
+    WHERE t.tx_type = 'RECARGA'
+    ORDER BY t.created_at DESC LIMIT 100
+    """)
+    recharges = [dict(r) for r in cursor.fetchall()]
+    
+    # 4. Lista de todos los Argonautas para el dropdown
+    cursor.execute("SELECT code, name, affiliation_type FROM members ORDER BY code ASC")
+    members_list = [dict(r) for r in cursor.fetchall()]
+    
+    conn.close()
+    
+    return {
+        "total_monto": round(totals["total_monto"], 2),
+        "total_count": totals["total_count"],
+        "by_method": by_method,
+        "recharges": recharges,
+        "members": members_list
+    }
+
 if __name__ == "__main__":
     init_db()
     print("Database samwise.db initialized successfully!")

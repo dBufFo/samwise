@@ -1,12 +1,14 @@
 import os
-from fastapi import FastAPI, HTTPException, Request, Form
+from fastapi import FastAPI, HTTPException, Request, Form, Response, Cookie
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 from typing import Optional, List
-from database import init_db, get_member_balance, record_transaction, get_member, normalize_code
+from database import init_db, get_member_balance, record_transaction, get_member, normalize_code, get_recharges_data
 from loyverse_sync import LoyverseClient
 
-app = FastAPI(title="Samwise API — Comunidad Argos", version="2.0.0")
+app = FastAPI(title="Samwise API — Comunidad Argos", version="2.1.0")
+
+ADMIN_PIN = os.getenv("ADMIN_PIN", "1234")
 
 @app.on_event("startup")
 def startup():
@@ -324,3 +326,286 @@ def canjear_premio(member_code: str = Form(...), reward_name: str = Form(...), s
         description=f"¡Canjeaste: {reward_name}!"
     )
     return RedirectResponse(url=f"/saldo/{member_code}", status_code=303)
+
+# -------------------------------------------------------------
+# MÓDULO EXCLUSIVO DE RECARGAS / TESORERÍA (PROTEGIDO POR PIN)
+# -------------------------------------------------------------
+
+@app.get("/recargas", response_class=HTMLResponse)
+def vista_recargas(request: Request):
+    auth_cookie = request.cookies.get("samwise_admin_auth")
+    if auth_cookie != "authenticated":
+        # Mostrar pantalla de PIN
+        return f"""
+        <!DOCTYPE html>
+        <html lang="es">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Acceso Administrador | Recargas Argos</title>
+            <script src="https://cdn.tailwindcss.com"></script>
+        </head>
+        <body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center p-4 font-sans">
+            <div class="max-w-sm w-full bg-slate-900 rounded-3xl p-8 border border-slate-800 shadow-2xl text-center">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-400 mb-4 text-3xl border border-amber-500/20">
+                    🔒
+                </div>
+                <h1 class="text-xl font-bold text-white">Módulo de Recargas</h1>
+                <p class="text-xs text-slate-400 mt-1 mb-6">Acceso exclusivo para administradores de Argos</p>
+                
+                <form action="/recargas/login" method="POST" class="space-y-4">
+                    <div>
+                        <input type="password" name="pin" maxlength="8" placeholder="Ingresa PIN" autofocus required
+                            class="w-full px-4 py-3.5 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-600 focus:outline-none focus:border-amber-400 text-center font-mono text-2xl tracking-widest font-bold">
+                    </div>
+                    <button type="submit" 
+                        class="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-bold hover:brightness-110 active:scale-[0.99] transition shadow-lg shadow-amber-500/20 text-sm">
+                        Desbloquear Panel
+                    </button>
+                </form>
+                
+                <p class="text-[11px] text-slate-600 mt-6">
+                    Comunidad Argos · Seguridad Interna
+                </p>
+            </div>
+        </body>
+        </html>
+        """
+
+    # Usuario autenticado: Mostrar Dashboard de Recargas
+    data = get_recharges_data()
+    
+    # Filas de la tabla de recargas
+    table_rows = ""
+    for r in data["recharges"]:
+        dt = r["created_at"][:16].replace("T", " ")
+        badge_color = "bg-emerald-500/10 text-emerald-400 border-emerald-500/30" if "Efectivo" in r["payment_method"] else "bg-sky-500/10 text-sky-400 border-sky-500/30"
+        table_rows += f"""
+        <tr class="border-b border-slate-800/60 hover:bg-slate-800/30 transition text-sm">
+            <td class="py-3 px-3 font-mono text-xs text-slate-400">{dt}</td>
+            <td class="py-3 px-3">
+                <span class="font-bold text-white font-mono">{r['member_code']}</span>
+                <span class="block text-xs text-slate-400">{r['member_name'] or 'Argonauta'}</span>
+            </td>
+            <td class="py-3 px-3 font-mono font-bold text-emerald-400 text-base">
+                +${r['amount']:.2f}
+            </td>
+            <td class="py-3 px-3">
+                <span class="text-xs px-2.5 py-1 rounded-lg border {badge_color} font-medium">
+                    {r['payment_method']}
+                </span>
+            </td>
+            <td class="py-3 px-3 text-xs text-slate-400">
+                {r['description'] or '-'}
+            </td>
+        </tr>
+        """
+        
+    if not table_rows:
+        table_rows = '<tr><td colspan="5" class="py-8 text-center text-xs text-slate-500">No se han registrado recargas aún.</td></tr>'
+
+    # Opciones de Argonautas para el selector
+    options_members = ""
+    for m in data["members"]:
+        options_members += f'<option value="{m["code"]}">{m["code"]} — {m["name"]} ({m["affiliation_type"]})</option>'
+
+    # Desglose de métodos en tarjetas pequeñas
+    methods_html = ""
+    for bm in data["by_method"]:
+        methods_html += f"""
+        <div class="bg-slate-900 p-3.5 rounded-2xl border border-slate-800">
+            <p class="text-xs text-slate-400 font-medium">{bm['payment_method']}</p>
+            <p class="text-base font-bold font-mono text-white mt-0.5">${bm['total']:.2f}</p>
+            <p class="text-[10px] text-slate-500">{bm['count']} operaciones</p>
+        </div>
+        """
+
+    return f"""
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Control de Recargas | Comunidad Argos</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+    </head>
+    <body class="bg-slate-950 text-slate-100 min-h-screen p-4 sm:p-8 font-sans">
+        <div class="max-w-4xl mx-auto space-y-6">
+            
+            <!-- BARRA SUPERIOR -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-2xl">💰</span>
+                        <h1 class="text-xl font-bold text-white tracking-tight">Tesorería & Módulo de Recargas</h1>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-0.5">Control de Pasivo Diferido y Entradas de Dinero · Comunidad Argos</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <a href="/consulta" class="text-xs px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+                        Ver Buscador Público
+                    </a>
+                    <a href="/recargas/logout" class="text-xs px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 transition">
+                        Bloquear Panel 🔒
+                    </a>
+                </div>
+            </div>
+
+            <!-- KPIS PRINCIPALES -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="bg-gradient-to-br from-slate-900 to-slate-800 p-5 rounded-3xl border border-slate-800 shadow-lg">
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Recaudado (Cash)</p>
+                    <div class="text-3xl font-extrabold text-emerald-400 font-mono tracking-tight mt-1">
+                        ${data['total_monto']:.2f} <span class="text-xs text-slate-400 font-normal">MXN</span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1">{data['total_count']} recargas registradas</p>
+                </div>
+
+                <div class="sm:col-span-2 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {methods_html if methods_html else '<div class="col-span-3 text-xs text-slate-500 p-4">Sin datos de desglose</div>'}
+                </div>
+            </div>
+
+            <!-- FORMULARIO DE NUEVA RECARGA -->
+            <div class="bg-slate-900 rounded-3xl p-6 border border-slate-800 shadow-xl space-y-4">
+                <h2 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span>Registrar Nueva Entrada de Prepago</span>
+                </h2>
+
+                <form action="/recargas/nueva" method="POST" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <!-- SELECCIÓN DE ARGONAUTA -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Argonauta</label>
+                            <select name="member_code" required
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400">
+                                {options_members}
+                            </select>
+                        </div>
+
+                        <!-- MONTO -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Monto a Abonar ($ MXN)</label>
+                            <input type="number" step="10" min="10" name="amount" id="amountInput" placeholder="Ej: 200" required
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-mono font-bold text-sm focus:outline-none focus:border-amber-400">
+                            <!-- Botones rápidos de monto -->
+                            <div class="flex gap-1.5 mt-2">
+                                <button type="button" onclick="document.getElementById('amountInput').value=100" class="text-[11px] bg-slate-800 hover:bg-slate-700 px-2 py-0.5 rounded-lg text-slate-300 font-mono">$100</button>
+                                <button type="button" onclick="document.getElementById('amountInput').value=200" class="text-[11px] bg-slate-800 hover:bg-slate-700 px-2 py-0.5 rounded-lg text-slate-300 font-mono">$200</button>
+                                <button type="button" onclick="document.getElementById('amountInput').value=500" class="text-[11px] bg-slate-800 hover:bg-slate-700 px-2 py-0.5 rounded-lg text-slate-300 font-mono">$500</button>
+                                <button type="button" onclick="document.getElementById('amountInput').value=1000" class="text-[11px] bg-slate-800 hover:bg-slate-700 px-2 py-0.5 rounded-lg text-slate-300 font-mono">$1,000</button>
+                            </div>
+                        </div>
+
+                        <!-- MÉTODO DE PAGO -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Método de Ingreso</label>
+                            <select name="payment_method" required
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-amber-400">
+                                <option value="Efectivo en Caja">💵 Efectivo en Caja</option>
+                                <option value="Transferencia SPEI">📲 Transferencia SPEI</option>
+                                <option value="Tarjeta Terminal">💳 Tarjeta de Débito/Crédito</option>
+                                <option value="Otro">Otro Comprobante</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
+                        <div class="sm:col-span-3">
+                            <label class="block text-xs font-semibold text-slate-400 mb-1.5">Nota o Folio de Comprobante (Opcional)</label>
+                            <input type="text" name="notes" placeholder="Ej: Folio transferencia 9831 / Turno Matutino"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs focus:outline-none focus:border-amber-400">
+                        </div>
+                        <div>
+                            <button type="submit"
+                                class="w-full py-2.5 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:brightness-110 text-slate-950 font-bold rounded-xl text-sm transition shadow-lg shadow-emerald-500/20">
+                                Abonar Saldo ＋
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- TABLA DE MOVIMIENTOS EXCLUSIVA DE RECARGAS -->
+            <div class="bg-slate-900 rounded-3xl p-6 border border-slate-800 shadow-xl space-y-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                        <span>📋 Libro de Ingresos de Recargas (Ledger)</span>
+                    </h3>
+                    <span class="text-xs text-slate-500">Últimas 100 operaciones</span>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                <th class="py-2.5 px-3">Fecha y Hora</th>
+                                <th class="py-2.5 px-3">Argonauta</th>
+                                <th class="py-2.5 px-3">Monto Recargado</th>
+                                <th class="py-2.5 px-3">Método</th>
+                                <th class="py-2.5 px-3">Referencia / Nota</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {table_rows}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <p class="text-center text-xs text-slate-600">
+                Samwise Engine · Módulo de Recargas NIF D-1 / IFRS 15 · Cuernavaca
+            </p>
+        </div>
+    </body>
+    </html>
+    """
+
+@app.post("/recargas/login")
+def login_recargas(pin: str = Form(...)):
+    if pin == ADMIN_PIN:
+        response = RedirectResponse(url="/recargas", status_code=303)
+        response.set_cookie(key="samwise_admin_auth", value="authenticated", max_age=86400, httponly=True)
+        return response
+    else:
+        return HTMLResponse(content="""
+        <!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><script src="https://cdn.tailwindcss.com"></script></head>
+        <body class="bg-slate-950 text-white min-h-screen flex items-center justify-center p-4">
+            <div class="max-w-sm w-full bg-slate-900 p-8 rounded-3xl text-center border border-slate-800">
+                <div class="text-3xl mb-3 text-rose-500">⛔</div>
+                <h2 class="text-lg font-bold mb-1">PIN Incorrecto</h2>
+                <p class="text-xs text-slate-400 mb-6">El PIN ingresado no es válido para acceder a Tesorería.</p>
+                <a href="/recargas" class="px-5 py-2.5 bg-amber-500 text-slate-950 font-bold rounded-xl text-xs">Intentar de nuevo</a>
+            </div>
+        </body></html>
+        """, status_code=401)
+
+@app.get("/recargas/logout")
+def logout_recargas():
+    response = RedirectResponse(url="/recargas", status_code=303)
+    response.delete_cookie(key="samwise_admin_auth")
+    return response
+
+@app.post("/recargas/nueva")
+def registrar_recarga_admin(
+    request: Request,
+    member_code: str = Form(...),
+    amount: float = Form(...),
+    payment_method: str = Form(...),
+    notes: Optional[str] = Form(None)
+):
+    auth_cookie = request.cookies.get("samwise_admin_auth")
+    if auth_cookie != "authenticated":
+        raise HTTPException(status_code=401, detail="No autorizado")
+
+    desc = f"Recarga Admin: {notes}" if notes else "Recarga en Módulo Administrativo"
+    record_transaction(
+        member_code=member_code,
+        tx_type="RECARGA",
+        amount=amount,
+        payment_method=payment_method,
+        description=desc
+    )
+    return RedirectResponse(url="/recargas", status_code=303)
+
