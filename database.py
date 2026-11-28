@@ -72,9 +72,9 @@ def init_db():
 
     # Seed initial beta Argonautas
     beta_members = [
-        ("Argonauta 01", "Carlos Beta (Amigo)", "carlos@argos.mx", "Estudiante", 0.10, 6.0, "1998-05-14"),
-        ("Argonauta 02", "Ana Beta (Familiar)", "ana@argos.mx", "Grey Creativa", 0.05, 12.0, "1965-08-22"),
-        ("Argonauta 03", "Prueba Beta 03", "prueba@argos.mx", "Regular", 0.00, 0.0, "2000-11-20")
+        ("Argonauta 01", "Carlos Beta (Amigo)", "carlos@argos.mx", "Comunidad Fauna — Estudiante", 0.10, 6.0, "1998-05-14"),
+        ("Argonauta 02", "Ana Beta (Familiar)", "ana@argos.mx", "Comunidad Fauna — Artes", 0.05, 12.0, "1965-08-22"),
+        ("Argonauta 03", "Prueba Beta 03", "prueba@argos.mx", "Comunidad Fauna", 0.00, 0.0, "2000-11-20")
     ]
     
     for code, name, email, aff, disc, stamps, bdate in beta_members:
@@ -193,6 +193,48 @@ def record_transaction(member_code: str, tx_type: str, amount: float,
     conn.close()
     
     return get_member_balance(real_code)
+
+def create_new_member(name: str, email: str, phone: str, birthdate: str, affiliation_type: str) -> Dict[str, Any]:
+    conn = get_connection()
+    cursor = conn.cursor()
+    
+    # 1. Calcular el siguiente número correlativo de Argonauta
+    cursor.execute("SELECT code FROM members WHERE code LIKE 'Argonauta %'")
+    rows = cursor.fetchall()
+    max_num = 0
+    for r in rows:
+        parts = r["code"].split()
+        if len(parts) >= 2 and parts[1].isdigit():
+            max_num = max(max_num, int(parts[1]))
+            
+    next_num = max_num + 1
+    new_code = f"Argonauta {next_num:02d}"
+    
+    # 2. Descuentos según afiliación
+    discounts = {
+        "Comunidad Fauna": 0.0,
+        "Comunidad Fauna — Estudiante": 0.10,
+        "Comunidad Fauna — Argonáuta": 0.05,
+        "Comunidad Fauna — Escritor": 0.05,
+        "Comunidad Fauna — Artes": 0.05,
+        # Alias retrocompatibles
+        "Estudiante": 0.10,
+        "Argonáuta": 0.05,
+        "Escritor": 0.05,
+        "Artes": 0.05,
+        "Regular": 0.0
+    }
+    disc_rate = discounts.get(affiliation_type, 0.0)
+    
+    cursor.execute("""
+    INSERT INTO members (code, name, email, phone, affiliation_type, discount_rate, stamps, birthdate)
+    VALUES (?, ?, ?, ?, ?, ?, 0.0, ?)
+    """, (new_code, name.strip(), email.strip().lower(), phone.strip(), affiliation_type, disc_rate, birthdate))
+    
+    conn.commit()
+    conn.close()
+    
+    return get_member_balance(new_code)
 
 def get_recharges_data() -> Dict[str, Any]:
     conn = get_connection()

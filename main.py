@@ -3,7 +3,7 @@ from fastapi import FastAPI, HTTPException, Request, Form, Response, Cookie
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 from typing import Optional, List
-from database import init_db, get_member_balance, record_transaction, get_member, normalize_code, get_recharges_data
+from database import init_db, get_member_balance, record_transaction, get_member, normalize_code, get_recharges_data, create_new_member
 from loyverse_sync import LoyverseClient
 
 app = FastAPI(title="Samwise API — Comunidad Argos", version="2.1.0")
@@ -85,6 +85,164 @@ def consulta_form():
 def buscar_saldo(code: str = Form(...)):
     norm = normalize_code(code)
     return RedirectResponse(url=f"/saldo/{norm}", status_code=303)
+
+# -------------------------------------------------------------
+# AUTO-REGISTRO POR CÓDIGO QR SEGÚN TIPO DE AFILIACIÓN
+# -------------------------------------------------------------
+
+AFFILIATION_CONFIG = {
+    "fauna": {
+        "name": "Comunidad Fauna",
+        "title": "Comunidad Fauna",
+        "benefit": "Acumula sellos + Bebida de cumpleaños gratis",
+        "badge": "Membresía Base",
+        "theme": "from-slate-900 via-sky-950 to-blue-950",
+        "btn": "from-sky-500 to-blue-600"
+    },
+    "estudiante": {
+        "name": "Comunidad Fauna — Estudiante",
+        "title": "Comunidad Fauna — Estudiante",
+        "benefit": "10% de descuento en consumo + Acumula sellos + Bebida de cumpleaños gratis",
+        "badge": "10% Descuento · 1 Año Vigente",
+        "theme": "from-slate-900 via-emerald-950 to-slate-950",
+        "btn": "from-emerald-500 to-teal-600"
+    },
+    "argonauta": {
+        "name": "Comunidad Fauna — Argonáuta",
+        "title": "Comunidad Fauna — Argonáuta",
+        "benefit": "5% de descuento en Librería y Barra + Acumula sellos + Bebida de cumpleaños gratis",
+        "badge": "5% Librería & Restaurante",
+        "theme": "from-slate-900 via-indigo-950 to-slate-950",
+        "btn": "from-indigo-500 to-indigo-600"
+    },
+    "escritor": {
+        "name": "Comunidad Fauna — Escritor",
+        "title": "Comunidad Fauna — Escritor",
+        "benefit": "5% de descuento en Librería y Barra + Acumula sellos + Bebida de cumpleaños gratis",
+        "badge": "5% Librería & Restaurante",
+        "theme": "from-slate-900 via-purple-950 to-slate-950",
+        "btn": "from-purple-500 to-purple-600"
+    },
+    "artes": {
+        "name": "Comunidad Fauna — Artes",
+        "title": "Comunidad Fauna — Artes",
+        "benefit": "5% de descuento especial + Acumula sellos + Bebida de cumpleaños gratis",
+        "badge": "5% Descuento Especial",
+        "theme": "from-slate-900 via-cyan-950 to-slate-950",
+        "btn": "from-cyan-500 to-blue-600"
+    }
+}
+
+SLUG_ALIASES = {
+    "regular": "fauna",
+    "comunidad-fauna": "fauna",
+    "grey-creativa": "artes",
+    "arte": "artes"
+}
+
+@app.get("/registro/{slug}", response_class=HTMLResponse)
+def formulario_registro(slug: str):
+    clean_slug = slug.strip().lower()
+    resolved_slug = SLUG_ALIASES.get(clean_slug, clean_slug)
+    config = AFFILIATION_CONFIG.get(resolved_slug, AFFILIATION_CONFIG["fauna"])
+    
+    return f"""
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Afiliación {config['name']} | Comunidad Argos</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+    </head>
+    <body class="bg-slate-950 text-slate-100 min-h-screen p-4 flex justify-center items-center font-sans">
+        <div class="max-w-md w-full bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-2xl space-y-6">
+            
+            <!-- HEADER CON DISEÑO SEGÚN AFILIACIÓN -->
+            <div class="rounded-2xl p-5 bg-gradient-to-br {config['theme']} border border-slate-700/60 text-center">
+                <span class="inline-block text-xs uppercase tracking-widest font-bold px-3 py-1 bg-white/10 text-white rounded-full mb-2">
+                    {config['badge']}
+                </span>
+                <h1 class="text-2xl font-extrabold text-white">{config['title']}</h1>
+                <p class="text-xs text-slate-300 mt-1 max-w-xs mx-auto">{config['benefit']}</p>
+            </div>
+
+            <!-- FORMULARIO -->
+            <form action="/registro/{clean_slug}" method="POST" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                        Nombre Completo
+                    </label>
+                    <input type="text" name="name" placeholder="Ej: Sofía Morales" required
+                        class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-sky-400">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                        Correo Electrónico
+                    </label>
+                    <input type="email" name="email" placeholder="sofia@ejemplo.com" required
+                        class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-sky-400">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                        Teléfono / WhatsApp
+                    </label>
+                    <input type="tel" name="phone" placeholder="777 123 4567" required
+                        class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-sky-400">
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-amber-400">
+                            Fecha de Cumpleaños 🎂
+                        </label>
+                        <span class="text-[10px] text-slate-500">Para tu café de regalo</span>
+                    </div>
+                    <input type="date" name="birthdate" required
+                        class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400">
+                </div>
+
+                <div class="pt-2">
+                    <button type="submit" 
+                        class="w-full py-4 rounded-xl bg-gradient-to-r {config['btn']} text-white font-bold hover:brightness-110 active:scale-[0.99] transition shadow-lg text-sm">
+                        Completar Registro y Obtener Credencial
+                    </button>
+                </div>
+            </form>
+
+            <p class="text-center text-[11px] text-slate-500">
+                Comunidad Argos · Cafetería & Espacio Cultural Cuernavaca
+            </p>
+        </div>
+    </body>
+    </html>
+    """
+
+@app.post("/registro/{slug}")
+def procesar_registro(
+    slug: str,
+    name: str = Form(...),
+    email: str = Form(...),
+    phone: str = Form(...),
+    birthdate: str = Form(...)
+):
+    clean_slug = slug.strip().lower()
+    resolved_slug = SLUG_ALIASES.get(clean_slug, clean_slug)
+    config = AFFILIATION_CONFIG.get(resolved_slug, AFFILIATION_CONFIG["fauna"])
+    affiliation_type = config["name"]
+    
+    new_member = create_new_member(
+        name=name,
+        email=email,
+        phone=phone,
+        birthdate=birthdate,
+        affiliation_type=affiliation_type
+    )
+    
+    # Redirigir directamente a su credencial digital interactiva
+    return RedirectResponse(url=f"/saldo/{new_member['code']}", status_code=303)
 
 @app.get("/saldo/{member_code}", response_class=HTMLResponse)
 def ver_saldo(member_code: str):

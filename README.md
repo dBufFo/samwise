@@ -23,6 +23,15 @@ Backend en Python (FastAPI + SQLite) para el sistema de **Monedero Prepago, Fide
 
 ---
 
+## 👥 Afiliaciones Oficiales (Comunidad Fauna)
+* **Comunidad Fauna (Base):** Acumula sellos + Bebida de cumpleaños gratis (0% desc.).
+* **Comunidad Fauna — Estudiante:** 10% de descuento en consumo + Acumula sellos + Bebida de cumpleaños gratis.
+* **Comunidad Fauna — Argonáuta:** 5% descuento en Librería y Barra + Acumula sellos + Bebida de cumpleaños gratis.
+* **Comunidad Fauna — Escritor:** 5% descuento en Librería y Barra + Acumula sellos + Bebida de cumpleaños gratis.
+* **Comunidad Fauna — Artes:** 5% descuento especial + Acumula sellos + Bebida de cumpleaños gratis.
+
+---
+
 ## 💻 Ejecución Local
 
 ```bash
