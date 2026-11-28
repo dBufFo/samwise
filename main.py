@@ -205,8 +205,8 @@ def ver_saldo(member_code: str):
                 </div>
 
                 <div class="mt-5 pt-3 border-t border-slate-800/80 flex justify-between items-center text-[11px] text-slate-400">
-                    <span>Mecánica: 8% en consumo</span>
-                    <span>6 sellos = 1 Café gratis</span>
+                    <span>Comunidad Argos</span>
+                    <span>6 sellos = 1 Café de cortesía</span>
                 </div>
             </div>
 
@@ -439,7 +439,7 @@ def vista_recargas(request: Request):
                         <span class="text-2xl">💰</span>
                         <h1 class="text-xl font-bold text-white tracking-tight">Tesorería & Módulo de Recargas</h1>
                     </div>
-                    <p class="text-xs text-slate-400 mt-0.5">Control de Pasivo Diferido y Entradas de Dinero · Comunidad Argos</p>
+                    <p class="text-xs text-slate-400 mt-0.5">Control de Pasivo Diferido y Entradas de Dinero · <span class="text-amber-400 font-mono font-semibold">Mecánica interna: 8% en consumo</span></p>
                 </div>
                 <div class="flex items-center gap-2">
                     <a href="/consulta" class="text-xs px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
