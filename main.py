@@ -6,7 +6,7 @@ from typing import Optional, List
 from database import init_db, get_member_balance, record_transaction, get_member, normalize_code, get_recharges_data, create_new_member
 from loyverse_sync import LoyverseClient
 
-app = FastAPI(title="Samwise API — Comunidad Argos", version="2.1.0")
+app = FastAPI(title="Samwise API — Comunidad Fauna", version="2.2.0")
 
 ADMIN_PIN = os.getenv("ADMIN_PIN", "1234")
 
@@ -26,8 +26,26 @@ class TransactionCreate(BaseModel):
     description: Optional[str] = None
 
 # -----------------
-# VISTAS WEB (HTML)
+# VISTAS WEB & LOGO
 # -----------------
+
+@app.get("/logo.jpg")
+def get_logo():
+    static_dir = os.path.join(os.path.dirname(__file__), "static")
+    if os.path.exists(static_dir):
+        for f in os.listdir(static_dir):
+            if any(ext in f.lower() for ext in [".jpg", ".jpeg", ".png", ".webp"]) and "fauna" in f.lower():
+                logo_path = os.path.join(static_dir, f)
+                from fastapi.responses import FileResponse
+                media = "image/png" if f.lower().endswith(".png") else "image/jpeg"
+                return FileResponse(logo_path, media_type=media)
+    # Elegante fallback visual en caso de que aún no se copie la imagen
+    return Response(content='''<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+        <rect width="200" height="200" rx="30" fill="#1c1917"/>
+        <circle cx="100" cy="100" r="75" fill="none" stroke="#d97706" stroke-width="3" stroke-dasharray="6,4"/>
+        <text x="100" y="95" font-family="serif" font-size="20" font-weight="bold" fill="#f59e0b" text-anchor="middle" letter-spacing="2">LA FAUNA</text>
+        <text x="100" y="118" font-family="sans-serif" font-size="10" font-weight="600" fill="#a8a29e" text-anchor="middle" letter-spacing="3">CAFETERÍA &amp; LIBROS</text>
+    </svg>''', media_type="image/svg+xml")
 
 @app.get("/", response_class=HTMLResponse)
 def home():
@@ -41,39 +59,40 @@ def consulta_form():
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Comunidad Argos | Consulta de Saldo</title>
+        <title>La Fauna · Comunidad Fauna</title>
         <script src="https://cdn.tailwindcss.com"></script>
     </head>
-    <body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center p-4 font-sans">
-        <div class="max-w-md w-full bg-slate-900 rounded-3xl p-8 border border-slate-800 shadow-2xl">
+    <body class="bg-stone-950 text-stone-100 min-h-screen flex items-center justify-center p-4 font-sans">
+        <div class="max-w-md w-full bg-stone-900 rounded-3xl p-8 border border-stone-800 shadow-2xl">
             <div class="text-center mb-8">
-                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-sky-500/10 text-sky-400 mb-4 text-3xl border border-sky-500/20">
-                    🏛️
+                <!-- LOGO LA FAUNA -->
+                <div class="inline-block p-1 bg-stone-950 rounded-3xl border border-amber-500/30 shadow-2xl mb-4">
+                    <img src="/logo.jpg" alt="La Fauna" class="w-24 h-24 rounded-2xl object-contain mx-auto">
                 </div>
-                <h1 class="text-2xl font-bold tracking-tight text-white">Comunidad Argos</h1>
-                <p class="text-sm text-slate-400 mt-1">Cafetería & Espacio Cultural · Samwise</p>
+                <h1 class="text-2xl font-bold tracking-tight text-white font-serif">La Fauna</h1>
+                <p class="text-xs uppercase tracking-widest text-amber-400 mt-1 font-semibold">Cafetería &amp; Librería · Comunidad Fauna</p>
             </div>
 
             <form action="/buscar" method="POST" class="space-y-4">
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-stone-400 mb-2">
                         Identificador de Argonauta
                     </label>
                     <input type="text" name="code" placeholder="Ej: Argonauta 01 o 01" required
-                        class="w-full px-4 py-3.5 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-600 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400 text-center uppercase tracking-widest font-mono text-lg font-bold">
+                        class="w-full px-4 py-3.5 rounded-xl bg-stone-950 border border-stone-700 text-white placeholder-stone-600 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 text-center uppercase tracking-widest font-mono text-lg font-bold">
                 </div>
                 <button type="submit" 
-                    class="w-full py-4 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 text-white font-bold hover:brightness-110 active:scale-[0.99] transition shadow-lg shadow-sky-500/20">
+                    class="w-full py-4 rounded-xl bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 text-amber-50 font-bold hover:brightness-110 active:scale-[0.99] transition shadow-lg shadow-amber-900/30">
                     Consultar Credencial
                 </button>
             </form>
 
-            <div class="mt-8 pt-6 border-t border-slate-800 text-center">
-                <p class="text-xs text-slate-400">Argonautas de prueba:</p>
+            <div class="mt-8 pt-6 border-t border-stone-800 text-center">
+                <p class="text-xs text-stone-400">Argonautas de prueba:</p>
                 <div class="flex justify-center gap-2 mt-2">
-                    <a href="/saldo/Argonauta 01" class="text-xs bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg text-sky-300 font-mono">Argonauta 01</a>
-                    <a href="/saldo/Argonauta 02" class="text-xs bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg text-sky-300 font-mono">Argonauta 02</a>
-                    <a href="/saldo/Argonauta 03" class="text-xs bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg text-sky-300 font-mono">Argonauta 03</a>
+                    <a href="/saldo/Argonauta 01" class="text-xs bg-stone-800 hover:bg-stone-700 px-3 py-1.5 rounded-lg text-amber-300 font-mono">Argonauta 01</a>
+                    <a href="/saldo/Argonauta 02" class="text-xs bg-stone-800 hover:bg-stone-700 px-3 py-1.5 rounded-lg text-amber-300 font-mono">Argonauta 02</a>
+                    <a href="/saldo/Argonauta 03" class="text-xs bg-stone-800 hover:bg-stone-700 px-3 py-1.5 rounded-lg text-amber-300 font-mono">Argonauta 03</a>
                 </div>
             </div>
         </div>
@@ -152,45 +171,51 @@ def formulario_registro(slug: str):
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Afiliación {config['name']} | Comunidad Argos</title>
+        <title>Afiliación {config['name']} | Comunidad Fauna</title>
         <script src="https://cdn.tailwindcss.com"></script>
     </head>
-    <body class="bg-slate-950 text-slate-100 min-h-screen p-4 flex justify-center items-center font-sans">
-        <div class="max-w-md w-full bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-2xl space-y-6">
+    <body class="bg-stone-950 text-stone-100 min-h-screen p-4 flex justify-center items-center font-sans">
+        <div class="max-w-md w-full bg-stone-900 rounded-3xl p-6 sm:p-8 border border-stone-800 shadow-2xl space-y-6">
             
+            <div class="text-center">
+                <div class="inline-block p-1 bg-stone-950 rounded-2xl border border-amber-500/30 shadow-lg mb-1">
+                    <img src="/logo.jpg" alt="La Fauna" class="w-16 h-16 rounded-xl object-contain mx-auto">
+                </div>
+            </div>
+
             <!-- HEADER CON DISEÑO SEGÚN AFILIACIÓN -->
-            <div class="rounded-2xl p-5 bg-gradient-to-br {config['theme']} border border-slate-700/60 text-center">
-                <span class="inline-block text-xs uppercase tracking-widest font-bold px-3 py-1 bg-white/10 text-white rounded-full mb-2">
+            <div class="rounded-2xl p-5 bg-gradient-to-br from-stone-900 via-stone-800 to-amber-950 border border-amber-500/30 text-center shadow-lg">
+                <span class="inline-block text-xs uppercase tracking-widest font-bold px-3 py-1 bg-amber-500/10 text-amber-300 border border-amber-500/30 rounded-full mb-2">
                     {config['badge']}
                 </span>
-                <h1 class="text-2xl font-extrabold text-white">{config['title']}</h1>
-                <p class="text-xs text-slate-300 mt-1 max-w-xs mx-auto">{config['benefit']}</p>
+                <h1 class="text-xl font-extrabold text-white font-serif tracking-tight">{config['title']}</h1>
+                <p class="text-xs text-amber-100/90 mt-1.5 max-w-xs mx-auto leading-relaxed">{config['benefit']}</p>
             </div>
 
             <!-- FORMULARIO -->
             <form action="/registro/{clean_slug}" method="POST" class="space-y-4">
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-stone-400 mb-1.5">
                         Nombre Completo
                     </label>
                     <input type="text" name="name" placeholder="Ej: Sofía Morales" required
-                        class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-sky-400">
+                        class="w-full px-4 py-3 rounded-xl bg-stone-950 border border-stone-800 text-white text-sm focus:outline-none focus:border-amber-500">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-stone-400 mb-1.5">
                         Correo Electrónico
                     </label>
                     <input type="email" name="email" placeholder="sofia@ejemplo.com" required
-                        class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-sky-400">
+                        class="w-full px-4 py-3 rounded-xl bg-stone-950 border border-stone-800 text-white text-sm focus:outline-none focus:border-amber-500">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-stone-400 mb-1.5">
                         Teléfono / WhatsApp
                     </label>
                     <input type="tel" name="phone" placeholder="777 123 4567" required
-                        class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-sky-400">
+                        class="w-full px-4 py-3 rounded-xl bg-stone-950 border border-stone-800 text-white text-sm focus:outline-none focus:border-amber-500">
                 </div>
 
                 <div>
@@ -198,22 +223,22 @@ def formulario_registro(slug: str):
                         <label class="block text-xs font-semibold uppercase tracking-wider text-amber-400">
                             Fecha de Cumpleaños 🎂
                         </label>
-                        <span class="text-[10px] text-slate-500">Para tu café de regalo</span>
+                        <span class="text-[10px] text-stone-400">Bebida de regalo</span>
                     </div>
                     <input type="date" name="birthdate" required
-                        class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white text-sm focus:outline-none focus:border-amber-400">
+                        class="w-full px-4 py-3 rounded-xl bg-stone-950 border border-stone-800 text-white text-sm focus:outline-none focus:border-amber-500">
                 </div>
 
                 <div class="pt-2">
                     <button type="submit" 
-                        class="w-full py-4 rounded-xl bg-gradient-to-r {config['btn']} text-white font-bold hover:brightness-110 active:scale-[0.99] transition shadow-lg text-sm">
+                        class="w-full py-4 rounded-xl bg-gradient-to-r from-amber-600 via-amber-700 to-amber-800 text-amber-50 font-bold hover:brightness-110 active:scale-[0.99] transition shadow-lg shadow-amber-900/30 text-sm">
                         Completar Registro y Obtener Credencial
                     </button>
                 </div>
             </form>
 
-            <p class="text-center text-[11px] text-slate-500">
-                Comunidad Argos · Cafetería & Espacio Cultural Cuernavaca
+            <p class="text-center text-[11px] text-stone-500">
+                La Fauna · Cafetería &amp; Librería · Comunidad Fauna
             </p>
         </div>
     </body>
@@ -317,30 +342,36 @@ def ver_saldo(member_code: str):
         <title>{data['code']} · Comunidad Argos</title>
         <script src="https://cdn.tailwindcss.com"></script>
     </head>
-    <body class="bg-slate-950 text-slate-100 min-h-screen p-4 flex justify-center items-start pt-6 sm:pt-10 font-sans">
+    <body class="bg-stone-950 text-stone-100 min-h-screen p-4 flex justify-center items-start pt-6 sm:pt-10 font-sans">
         <div class="max-w-md w-full space-y-4">
             
             <!-- HEADER -->
             <div class="flex items-center justify-between px-2">
-                <a href="/consulta" class="text-xs text-slate-400 hover:text-white transition flex items-center gap-1">
+                <a href="/consulta" class="text-xs text-stone-400 hover:text-white transition flex items-center gap-1">
                     ← Volver
                 </a>
-                <span class="text-xs font-mono uppercase bg-sky-500/10 text-sky-400 border border-sky-500/30 px-3 py-0.5 rounded-full font-bold">
-                    Comunidad Argos
-                </span>
+                <div class="flex items-center gap-2">
+                    <img src="/logo.jpg" alt="La Fauna" class="w-6 h-6 rounded-lg object-contain">
+                    <span class="text-xs font-serif font-bold text-amber-400 tracking-wider">LA FAUNA</span>
+                </div>
             </div>
 
             <!-- CARD PRINCIPAL: NAVEGANTE ARGONAUTA -->
-            <div class="rounded-3xl p-6 bg-gradient-to-br from-slate-900 via-sky-950 to-blue-950 shadow-2xl relative overflow-hidden border border-sky-500/30 text-white">
-                <div class="absolute -right-4 -bottom-4 text-9xl opacity-5 select-none font-serif">⛵</div>
+            <div class="rounded-3xl p-6 bg-gradient-to-br from-stone-900 via-stone-800 to-amber-950 shadow-2xl relative overflow-hidden border border-amber-500/30 text-white">
+                <div class="absolute -right-4 -bottom-4 text-9xl opacity-5 select-none font-serif">🐾</div>
                 
                 <div class="flex justify-between items-start mb-6">
-                    <div>
-                        <p class="text-[11px] uppercase tracking-widest font-bold text-sky-400">Credencial Oficial</p>
-                        <h2 class="text-xl font-extrabold text-white mt-0.5">{data['code']}</h2>
-                        <p class="text-xs text-slate-300 font-medium">{data['name']}</p>
+                    <div class="flex items-center gap-3">
+                        <div class="p-1 bg-stone-950 rounded-2xl border border-amber-500/40 shadow-md">
+                            <img src="/logo.jpg" alt="La Fauna" class="w-12 h-12 rounded-xl object-contain">
+                        </div>
+                        <div>
+                            <p class="text-[10px] uppercase tracking-widest font-bold text-amber-400">Credencial Oficial</p>
+                            <h2 class="text-xl font-extrabold text-white mt-0.5 font-mono">{data['code']}</h2>
+                            <p class="text-xs text-stone-300 font-medium">{data['name']}</p>
+                        </div>
                     </div>
-                    <span class="text-xs font-semibold bg-sky-400/20 text-sky-300 border border-sky-400/30 px-2.5 py-1 rounded-xl">
+                    <span class="text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2.5 py-1 rounded-xl">
                         {data['affiliation_type']} {f'(-{disc_pct}%)' if disc_pct > 0 else ''}
                     </span>
                 </div>
@@ -348,29 +379,39 @@ def ver_saldo(member_code: str):
                 <!-- SALDO CASH -->
                 <div class="mt-4 flex justify-between items-end">
                     <div>
-                        <p class="text-xs text-slate-400 font-medium">Saldo Prepago (Cash)</p>
+                        <p class="text-xs text-stone-400 font-medium">Saldo Prepago (Cash)</p>
                         <div class="text-3xl font-extrabold text-white font-mono tracking-tight mt-0.5">
-                            ${data['cash_balance']:.2f} <span class="text-xs font-normal text-sky-400">MXN</span>
+                            ${data['cash_balance']:.2f} <span class="text-xs font-normal text-amber-400">MXN</span>
                         </div>
                     </div>
                     <!-- SELLOS -->
                     <div class="text-right">
-                        <p class="text-xs text-slate-400 font-medium">Sellos Acumulados</p>
+                        <p class="text-xs text-stone-400 font-medium">Sellos Acumulados</p>
                         <div class="text-3xl font-extrabold text-amber-400 font-mono tracking-tight mt-0.5">
                             {data['stamps']:.0f} <span class="text-xs font-normal text-amber-200">🏷️</span>
                         </div>
                     </div>
                 </div>
 
-                <div class="mt-5 pt-3 border-t border-slate-800/80 flex justify-between items-center text-[11px] text-slate-400">
-                    <span>Comunidad Argos</span>
-                    <span>6 sellos = 1 Café de cortesía</span>
+                <div class="mt-5 pt-3 border-t border-stone-800/80 flex justify-between items-center text-[11px] text-stone-400">
+                    <span>La Fauna · Argos</span>
+                    <span>6 sellos = 1 Bebida de cortesía</span>
                 </div>
             </div>
 
+            <!-- CÓDIGO QR PERSONAL PARA ESCANEO EN CAJA -->
+            <div class="bg-stone-900 rounded-3xl p-5 border border-stone-800 text-center shadow-lg">
+                <p class="text-xs font-bold uppercase tracking-wider text-amber-300 mb-3">Muestra este código en mostrador</p>
+                <div class="inline-block p-3 bg-white rounded-2xl shadow-xl">
+                    <img src="/api/v1/qr/{data['code']}" alt="QR {data['code']}" class="w-40 h-40 object-contain mx-auto">
+                </div>
+                <p class="text-sm font-mono font-extrabold text-amber-400 mt-2.5 tracking-wider">{data['code']}</p>
+                <p class="text-[11px] text-stone-400 mt-0.5">{data['affiliation_type']}</p>
+            </div>
+
             <!-- SIMULADOR OPERATIVO EN CAJA -->
-            <div class="bg-slate-900 rounded-2xl p-4 border border-slate-800">
-                <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5 text-center">Acciones Rápidas de Operador</p>
+            <div class="bg-stone-900 rounded-2xl p-4 border border-stone-800">
+                <p class="text-xs font-bold uppercase tracking-wider text-stone-400 mb-2.5 text-center">Acciones Rápidas de Operador</p>
                 <div class="grid grid-cols-2 gap-2">
                     <form action="/api/v1/simular-recarga" method="POST">
                         <input type="hidden" name="member_code" value="{data['code']}">
@@ -382,7 +423,7 @@ def ver_saldo(member_code: str):
                     <form action="/api/v1/simular-consumo" method="POST">
                         <input type="hidden" name="member_code" value="{data['code']}">
                         <input type="hidden" name="amount" value="50.0">
-                        <button type="submit" class="w-full py-2.5 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 rounded-xl text-xs font-bold transition">
+                        <button type="submit" class="w-full py-2.5 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 rounded-xl text-xs font-bold transition">
                             - Consumo $50 (Suma sellos)
                         </button>
                     </form>
@@ -390,9 +431,9 @@ def ver_saldo(member_code: str):
             </div>
 
             <!-- GALERÍA DE RECOMPENSAS POR SELLOS -->
-            <div class="bg-slate-900 rounded-3xl p-5 border border-slate-800 shadow-lg space-y-3">
+            <div class="bg-stone-900 rounded-3xl p-5 border border-stone-800 shadow-lg space-y-3">
                 <div class="flex items-center justify-between">
-                    <h3 class="text-sm font-bold text-white flex items-center gap-1.5">
+                    <h3 class="text-sm font-bold text-white flex items-center gap-1.5 font-serif">
                         <span>🎁 Catálogo de Premios</span>
                     </h3>
                     <span class="text-xs text-amber-400 font-mono font-semibold">Tus sellos: {data['stamps']:.0f}</span>
@@ -403,18 +444,18 @@ def ver_saldo(member_code: str):
             </div>
 
             <!-- HISTORIAL -->
-            <div class="bg-slate-900 rounded-3xl p-5 border border-slate-800 shadow-lg">
-                <h3 class="text-sm font-bold text-white mb-3 flex items-center justify-between">
+            <div class="bg-stone-900 rounded-3xl p-5 border border-stone-800 shadow-lg">
+                <h3 class="text-sm font-bold text-white mb-3 flex items-center justify-between font-serif">
                     <span>Últimos Movimientos</span>
-                    <span class="text-xs text-slate-500">Samwise Ledger</span>
+                    <span class="text-xs text-stone-500 font-sans">Samwise Ledger</span>
                 </h3>
                 <div class="space-y-1">
                     {history_rows}
                 </div>
             </div>
 
-            <p class="text-center text-[11px] text-slate-500">
-                Samwise Engine · Comunidad Argos · Cuernavaca
+            <p class="text-center text-[11px] text-stone-500">
+                La Fauna · Cafetería &amp; Librería · Cuernavaca
             </p>
         </div>
     </body>
@@ -424,6 +465,24 @@ def ver_saldo(member_code: str):
 # -----------------
 # API REST (JSON)
 # -----------------
+
+@app.get("/api/v1/qr/{code}")
+def generar_qr_miembro(code: str):
+    import io, qrcode
+    clean_code = normalize_code(code)
+    qr = qrcode.QRCode(
+        version=1,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=8,
+        border=2,
+    )
+    qr.add_data(clean_code)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="#0f172a", back_color="white")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return Response(content=buf.getvalue(), media_type="image/png")
 
 @app.get("/api/v1/balance/{member_code}")
 def api_get_balance(member_code: str):
@@ -500,29 +559,29 @@ def vista_recargas(request: Request):
         <head>
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>Acceso Administrador | Recargas Argos</title>
+            <title>Acceso Administrador | La Fauna</title>
             <script src="https://cdn.tailwindcss.com"></script>
         </head>
-        <body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center p-4 font-sans">
-            <div class="max-w-sm w-full bg-slate-900 rounded-3xl p-8 border border-slate-800 shadow-2xl text-center">
-                <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-400 mb-4 text-3xl border border-amber-500/20">
-                    🔒
+        <body class="bg-stone-950 text-stone-100 min-h-screen flex items-center justify-center p-4 font-sans">
+            <div class="max-w-sm w-full bg-stone-900 rounded-3xl p-8 border border-stone-800 shadow-2xl text-center">
+                <div class="inline-block p-1 bg-stone-950 rounded-2xl border border-amber-500/30 shadow-lg mb-3">
+                    <img src="/logo.jpg" alt="La Fauna" class="w-16 h-16 rounded-xl object-contain mx-auto">
                 </div>
-                <h1 class="text-xl font-bold text-white">Módulo de Recargas</h1>
-                <p class="text-xs text-slate-400 mt-1 mb-6">Acceso exclusivo para administradores de Argos</p>
+                <h1 class="text-xl font-bold text-white font-serif">La Fauna</h1>
+                <p class="text-xs text-amber-400 font-medium mt-0.5 mb-6">Módulo de Tesorería &amp; Recargas · Argos</p>
                 
                 <form action="/recargas/login" method="POST" class="space-y-4">
                     <div>
                         <input type="password" name="pin" maxlength="8" placeholder="Ingresa PIN" autofocus required
-                            class="w-full px-4 py-3.5 rounded-xl bg-slate-950 border border-slate-700 text-white placeholder-slate-600 focus:outline-none focus:border-amber-400 text-center font-mono text-2xl tracking-widest font-bold">
+                            class="w-full px-4 py-3.5 rounded-xl bg-stone-950 border border-stone-700 text-white placeholder-stone-600 focus:outline-none focus:border-amber-400 text-center font-mono text-2xl tracking-widest font-bold">
                     </div>
                     <button type="submit" 
-                        class="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-bold hover:brightness-110 active:scale-[0.99] transition shadow-lg shadow-amber-500/20 text-sm">
+                        class="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-600 to-amber-700 text-white font-bold hover:brightness-110 active:scale-[0.99] transition shadow-lg shadow-amber-900/30 text-sm">
                         Desbloquear Panel
                     </button>
                 </form>
                 
-                <p class="text-[11px] text-slate-600 mt-6">
+                <p class="text-[11px] text-stone-500 mt-6">
                     Comunidad Argos · Seguridad Interna
                 </p>
             </div>
@@ -537,13 +596,13 @@ def vista_recargas(request: Request):
     table_rows = ""
     for r in data["recharges"]:
         dt = r["created_at"][:16].replace("T", " ")
-        badge_color = "bg-emerald-500/10 text-emerald-400 border-emerald-500/30" if "Efectivo" in r["payment_method"] else "bg-sky-500/10 text-sky-400 border-sky-500/30"
+        badge_color = "bg-emerald-500/10 text-emerald-400 border-emerald-500/30" if "Efectivo" in r["payment_method"] else "bg-amber-500/10 text-amber-400 border-amber-500/30"
         table_rows += f"""
-        <tr class="border-b border-slate-800/60 hover:bg-slate-800/30 transition text-sm">
-            <td class="py-3 px-3 font-mono text-xs text-slate-400">{dt}</td>
+        <tr class="border-b border-stone-800/60 hover:bg-stone-800/30 transition text-sm">
+            <td class="py-3 px-3 font-mono text-xs text-stone-400">{dt}</td>
             <td class="py-3 px-3">
                 <span class="font-bold text-white font-mono">{r['member_code']}</span>
-                <span class="block text-xs text-slate-400">{r['member_name'] or 'Argonauta'}</span>
+                <span class="block text-xs text-stone-400">{r['member_name'] or 'Argonauta'}</span>
             </td>
             <td class="py-3 px-3 font-mono font-bold text-emerald-400 text-base">
                 +${r['amount']:.2f}
@@ -553,14 +612,14 @@ def vista_recargas(request: Request):
                     {r['payment_method']}
                 </span>
             </td>
-            <td class="py-3 px-3 text-xs text-slate-400">
+            <td class="py-3 px-3 text-xs text-stone-400">
                 {r['description'] or '-'}
             </td>
         </tr>
         """
         
     if not table_rows:
-        table_rows = '<tr><td colspan="5" class="py-8 text-center text-xs text-slate-500">No se han registrado recargas aún.</td></tr>'
+        table_rows = '<tr><td colspan="5" class="py-8 text-center text-xs text-stone-500">No se han registrado recargas aún.</td></tr>'
 
     # Opciones de Argonautas para el selector
     options_members = ""
@@ -571,10 +630,10 @@ def vista_recargas(request: Request):
     methods_html = ""
     for bm in data["by_method"]:
         methods_html += f"""
-        <div class="bg-slate-900 p-3.5 rounded-2xl border border-slate-800">
-            <p class="text-xs text-slate-400 font-medium">{bm['payment_method']}</p>
+        <div class="bg-stone-900 p-3.5 rounded-2xl border border-stone-800">
+            <p class="text-xs text-stone-400 font-medium">{bm['payment_method']}</p>
             <p class="text-base font-bold font-mono text-white mt-0.5">${bm['total']:.2f}</p>
-            <p class="text-[10px] text-slate-500">{bm['count']} operaciones</p>
+            <p class="text-[10px] text-stone-500">{bm['count']} operaciones</p>
         </div>
         """
 
@@ -584,20 +643,22 @@ def vista_recargas(request: Request):
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Control de Recargas | Comunidad Argos</title>
+        <title>Tesorería La Fauna | Comunidad Argos</title>
         <script src="https://cdn.tailwindcss.com"></script>
     </head>
-    <body class="bg-slate-950 text-slate-100 min-h-screen p-4 sm:p-8 font-sans">
+    <body class="bg-stone-950 text-stone-100 min-h-screen p-4 sm:p-8 font-sans">
         <div class="max-w-4xl mx-auto space-y-6">
             
             <!-- BARRA SUPERIOR -->
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
-                <div>
-                    <div class="flex items-center gap-2">
-                        <span class="text-2xl">💰</span>
-                        <h1 class="text-xl font-bold text-white tracking-tight">Tesorería & Módulo de Recargas</h1>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-stone-800">
+                <div class="flex items-center gap-3">
+                    <div class="p-1 bg-stone-900 rounded-2xl border border-amber-500/40 shadow-md">
+                        <img src="/logo.jpg" alt="La Fauna" class="w-12 h-12 rounded-xl object-contain">
                     </div>
-                    <p class="text-xs text-slate-400 mt-0.5">Control de Pasivo Diferido y Entradas de Dinero · <span class="text-amber-400 font-mono font-semibold">Mecánica interna: 8% en consumo</span></p>
+                    <div>
+                        <h1 class="text-xl font-bold text-white tracking-tight font-serif">La Fauna · Tesorería</h1>
+                        <p class="text-xs text-stone-400 mt-0.5">Control de Pasivo Diferido · <span class="text-amber-400 font-mono font-semibold">Mecánica interna: 8% en consumo</span></p>
+                    </div>
                 </div>
                 <div class="flex items-center gap-2">
                     <a href="/consulta" class="text-xs px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
