@@ -38,7 +38,7 @@ class LoyverseClient:
         """
         Processes a Loyverse receipt:
         - If contains an item with 'Recarga' -> Records RECARGA
-        - If paid with 'Monedero' or 'Argos' -> Records CONSUMO
+        - If paid with 'Monedero' or 'Fauna' -> Records CONSUMO
         """
         receipt_id = receipt.get("receipt_number") or receipt.get("id")
         customer_id = receipt.get("customer_id")
@@ -76,11 +76,11 @@ class LoyverseClient:
                     )
                     results.append({"type": "RECARGA", "amount": amount, "member": member_code})
 
-        # 2. Payments: Monedero / Argos / Argonauta
+        # 2. Payments: Monedero / Fauna / Argonauta
         payments = receipt.get("payments", [])
         for p in payments:
             p_name = p.get("name", "")
-            if any(k in p_name.lower() for k in ["monedero", "argos", "argonauta"]):
+            if any(k in p_name.lower() for k in ["monedero", "fauna", "argos", "argonauta"]):
                 amount = float(p.get("money_amount", 0.0))
                 if amount > 0:
                     record_transaction(

@@ -275,13 +275,13 @@ def ver_saldo(member_code: str):
     if not data:
         return HTMLResponse(content=f"""
         <!DOCTYPE html>
-        <html lang="es"><head><meta charset="UTF-8"><title>No Encontrado</title><script src="https://cdn.tailwindcss.com"></script></head>
-        <body class="bg-slate-950 text-white min-h-screen flex items-center justify-center p-4">
-            <div class="max-w-md w-full bg-slate-900 p-8 rounded-3xl text-center border border-slate-800">
+        <html lang="es"><head><meta charset="UTF-8"><title>No Encontrado · Comunidad Fauna</title><script src="https://cdn.tailwindcss.com"></script></head>
+        <body class="bg-stone-950 text-stone-100 min-h-screen flex items-center justify-center p-4">
+            <div class="max-w-md w-full bg-stone-900 p-8 rounded-3xl text-center border border-stone-800">
                 <div class="text-4xl mb-4">🔍</div>
-                <h2 class="text-xl font-bold mb-2">Argonauta no encontrado</h2>
-                <p class="text-slate-400 text-sm mb-6">El código <b>{member_code}</b> no está registrado en Argos.</p>
-                <a href="/consulta" class="inline-block px-6 py-2.5 bg-sky-500 text-white font-bold rounded-xl text-sm">Volver</a>
+                <h2 class="text-xl font-bold mb-2 font-serif">Argonauta no encontrado</h2>
+                <p class="text-stone-400 text-sm mb-6">El código <b>{member_code}</b> no está registrado en Comunidad Fauna.</p>
+                <a href="/consulta" class="inline-block px-6 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-sm transition">Volver</a>
             </div>
         </body></html>
         """, status_code=404)
@@ -339,7 +339,7 @@ def ver_saldo(member_code: str):
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>{data['code']} · Comunidad Argos</title>
+        <title>{data['code']} · Comunidad Fauna</title>
         <script src="https://cdn.tailwindcss.com"></script>
     </head>
     <body class="bg-stone-950 text-stone-100 min-h-screen p-4 flex justify-center items-start pt-6 sm:pt-10 font-sans">
@@ -394,7 +394,7 @@ def ver_saldo(member_code: str):
                 </div>
 
                 <div class="mt-5 pt-3 border-t border-stone-800/80 flex justify-between items-center text-[11px] text-stone-400">
-                    <span>La Fauna · Argos</span>
+                    <span>La Fauna · Comunidad Fauna</span>
                     <span>6 sellos = 1 Bebida de cortesía</span>
                 </div>
             </div>
@@ -539,7 +539,7 @@ def canjear_premio(member_code: str = Form(...), reward_name: str = Form(...), s
         member_code=member_code,
         tx_type="CANJE_SELLOS",
         amount=stamps_cost,
-        payment_method="Sellos Argos",
+        payment_method="Sellos Comunidad Fauna",
         description=f"¡Canjeaste: {reward_name}!"
     )
     return RedirectResponse(url=f"/saldo/{member_code}", status_code=303)
@@ -568,7 +568,7 @@ def vista_recargas(request: Request):
                     <img src="/logo.jpg" alt="La Fauna" class="w-16 h-16 rounded-xl object-contain mx-auto">
                 </div>
                 <h1 class="text-xl font-bold text-white font-serif">La Fauna</h1>
-                <p class="text-xs text-amber-400 font-medium mt-0.5 mb-6">Módulo de Tesorería &amp; Recargas · Argos</p>
+                <p class="text-xs text-amber-400 font-medium mt-0.5 mb-6">Módulo de Tesorería &amp; Recargas · Comunidad Fauna</p>
                 
                 <form action="/recargas/login" method="POST" class="space-y-4">
                     <div>
@@ -582,7 +582,7 @@ def vista_recargas(request: Request):
                 </form>
                 
                 <p class="text-[11px] text-stone-500 mt-6">
-                    Comunidad Argos · Seguridad Interna
+                    Comunidad Fauna · Seguridad Interna
                 </p>
             </div>
         </body>
@@ -643,7 +643,7 @@ def vista_recargas(request: Request):
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Tesorería La Fauna | Comunidad Argos</title>
+        <title>Tesorería La Fauna | Comunidad Fauna</title>
         <script src="https://cdn.tailwindcss.com"></script>
     </head>
     <body class="bg-stone-950 text-stone-100 min-h-screen p-4 sm:p-8 font-sans">

@@ -1,14 +1,14 @@
-# ⛵ Samwise — Backend & API de la Comunidad Argos
+# 🐾 Samwise — Backend & API de la Comunidad Fauna (La Fauna)
 
-Backend en Python (FastAPI + SQLite) para el sistema de **Monedero Prepago, Fidelización por Sellos y Reconocimiento de Breakage (NIF D-1 / IFRS 15)** para la **Comunidad Argos** (Cafetería & Espacio Cultural en Cuernavaca), integrado con **Loyverse POS** y pases digitales de **Google Wallet / Apple Wallet**.
+Backend en Python (FastAPI + SQLite) para el sistema de **Monedero Prepago, Fidelización por Sellos y Reconocimiento de Breakage (NIF D-1 / IFRS 15)** para la **Comunidad Fauna** (**La Fauna**, Cafetería & Librería en Cuernavaca), integrado con **Loyverse POS** y pases digitales de **Google Wallet / Apple Wallet**.
 
 ---
 
 ## 🏛️ Conceptos y Branding
 * **Proyecto Técnico:** `samwise`
-* **Comunidad:** `Argos` (o `Comunidad Argos`)
+* **Marca / Comunidad:** `La Fauna` / `Comunidad Fauna`
 * **Identificador de Miembro:** `Argonauta 01`, `Argonauta 02`, `Argonauta 03`, etc.
-* **Mecánica de Sellos:** Acumulación del 8% sobre el gasto en consumo (no sobre recargas). 6 sellos = 1 café de cortesía.
+* **Mecánica de Sellos:** Acumulación del 8% sobre el gasto en consumo (no sobre recargas). 6 sellos = 1 bebida de cortesía.
 
 ---
 
@@ -19,7 +19,17 @@ Backend en Python (FastAPI + SQLite) para el sistema de **Monedero Prepago, Fide
 3. Render detectará automáticamente `render.yaml`:
    * **Build Command:** `pip install -r requirements.txt`
    * **Start Command:** `uvicorn main:app --host 0.0.0.0 --port $PORT`
-4. Tu URL en la nube quedará lista: `https://samwise-backend.onrender.com`.
+4. URL en producción: `https://samwise-rk84.onrender.com`.
+
+---
+
+## 🔗 Rutas Principales
+* Buscador público: `/consulta`
+* Credencial digital: `/saldo/Argonauta 01`
+* Auto-registro por categoría: `/registro/comunidad-fauna`, `/registro/estudiante`, `/registro/argonauta`, `/registro/escritor`, `/registro/artes`
+* Tesorería y recargas (PIN admin): `/recargas`
+* Logo oficial: `/logo.jpg` (servido desde `static/la_fauna.jpg`)
+* Documentación Swagger: `/docs`
 
 ---
 

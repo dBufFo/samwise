@@ -2,7 +2,7 @@ import os
 import qrcode
 from PIL import Image, ImageDraw
 
-out_dir = os.path.expanduser('~/Downloads/qrs_afiliaciones_argos')
+out_dir = os.path.expanduser('~/Downloads/qrs_afiliaciones_fauna')
 os.makedirs(out_dir, exist_ok=True)
 
 affiliations = [
@@ -62,8 +62,8 @@ for slug, title, benefit, color in affiliations:
     draw.rectangle([20, 20, card_w - 20, card_h - 20], outline='#e2e8f0', width=1)
     
     # Encabezado
-    draw.text((card_w // 2, 45), 'COMUNIDAD ARGOS', fill='#0f172a', anchor='mm')
-    draw.text((card_w // 2, 70), 'Escanea para afiliarte en 30 segundos', fill='#64748b', anchor='mm')
+    draw.text((card_w // 2, 45), 'COMUNIDAD FAUNA', fill='#1c1917', anchor='mm')
+    draw.text((card_w // 2, 70), 'La Fauna · Escanea para afiliarte en 30 segundos', fill='#78716c', anchor='mm')
     
     # Código QR central
     qr_w, qr_h = img_qr.size

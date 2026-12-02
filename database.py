@@ -14,14 +14,14 @@ def init_db():
     conn = get_connection()
     cursor = conn.cursor()
     
-    # Clientes / Miembros de la Comunidad Argos
+    # Clientes / Miembros de la Comunidad Fauna
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS members (
         code TEXT PRIMARY KEY,
         name TEXT NOT NULL,
         email TEXT,
         phone TEXT,
-        affiliation_type TEXT DEFAULT 'Regular', -- 'Regular', 'Estudiante', 'Cliente Especial', 'Argonáuta', 'Escritor', 'Grey Creativa'
+        affiliation_type TEXT DEFAULT 'Comunidad Fauna', -- 'Comunidad Fauna', 'Comunidad Fauna — Estudiante', 'Comunidad Fauna — Argonáuta', 'Comunidad Fauna — Escritor', 'Comunidad Fauna — Artes'
         discount_rate REAL DEFAULT 0.0,
         loyverse_id TEXT,
         stamps REAL DEFAULT 0.0,
@@ -57,11 +57,22 @@ def init_db():
     )
     """)
     
+    # Migrar nombre previo y asegurar unicidad aunque la tabla exista sin constraint UNIQUE
+    cursor.execute(
+        "UPDATE rewards_catalog SET name = 'Termo Conmemorativo La Fauna' "
+        "WHERE name = 'Termo Conmemorativo Argos'"
+    )
+    cursor.execute(
+        "DELETE FROM rewards_catalog WHERE id NOT IN ("
+        "SELECT MIN(id) FROM rewards_catalog GROUP BY name)"
+    )
+    cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_rewards_name ON rewards_catalog(name)")
+
     # Seed initial rewards
     rewards = [
         ("Café Americano de Especialidad", 6, "Cafetería"),
         ("Croissant Francés de Mantequilla", 8, "Repostería"),
-        ("Termo Conmemorativo Argos", 25, "Colección"),
+        ("Termo Conmemorativo La Fauna", 25, "Colección"),
         ("Libro Selección Fondo Editorial", 40, "Librería")
     ]
     for r_name, r_stamps, r_cat in rewards:
@@ -72,9 +83,9 @@ def init_db():
 
     # Seed initial beta Argonautas
     beta_members = [
-        ("Argonauta 01", "Carlos Beta (Amigo)", "carlos@argos.mx", "Comunidad Fauna — Estudiante", 0.10, 6.0, "1998-05-14"),
-        ("Argonauta 02", "Ana Beta (Familiar)", "ana@argos.mx", "Comunidad Fauna — Artes", 0.05, 12.0, "1965-08-22"),
-        ("Argonauta 03", "Prueba Beta 03", "prueba@argos.mx", "Comunidad Fauna", 0.00, 0.0, "2000-11-20")
+        ("Argonauta 01", "Carlos Beta (Amigo)", "carlos@fauna.mx", "Comunidad Fauna — Estudiante", 0.10, 6.0, "1998-05-14"),
+        ("Argonauta 02", "Ana Beta (Familiar)", "ana@fauna.mx", "Comunidad Fauna — Artes", 0.05, 12.0, "1965-08-22"),
+        ("Argonauta 03", "Prueba Beta 03", "prueba@fauna.mx", "Comunidad Fauna", 0.00, 0.0, "2000-11-20")
     ]
     
     for code, name, email, aff, disc, stamps, bdate in beta_members:
@@ -82,6 +93,21 @@ def init_db():
         INSERT OR IGNORE INTO members (code, name, email, affiliation_type, discount_rate, stamps, birthdate)
         VALUES (?, ?, ?, ?, ?, ?, ?)
         """, (code, name, email, aff, disc, stamps, bdate))
+
+    # Migrar afiliaciones y correos beta previos a Comunidad Fauna
+    affiliation_migrations = {
+        "Regular": "Comunidad Fauna",
+        "Estudiante": "Comunidad Fauna — Estudiante",
+        "Argonáuta": "Comunidad Fauna — Argonáuta",
+        "Escritor": "Comunidad Fauna — Escritor",
+        "Grey Creativa": "Comunidad Fauna — Artes",
+    }
+    for old_aff, new_aff in affiliation_migrations.items():
+        cursor.execute(
+            "UPDATE members SET affiliation_type = ? WHERE affiliation_type = ?",
+            (new_aff, old_aff),
+        )
+    cursor.execute("UPDATE members SET email = REPLACE(email, '@argos.mx', '@fauna.mx') WHERE email LIKE '%@argos.mx'")
         
     conn.commit()
     conn.close()
